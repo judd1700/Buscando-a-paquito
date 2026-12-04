@@ -1,5 +1,6 @@
 # Supabase gratuito se pausa tras ~7 días sin uso.
 # Esta tarea hace una consulta pequeña cada 3 días para que no se duerma.
+# Si falla por un problema pasajero de red, lo reintenta hasta 5 veces.
 name: Mantener Supabase despierto
 on:
   schedule:
@@ -15,7 +16,7 @@ jobs:
       - name: Consultar la base de datos
         run: |
           set -a; . ./.env.production; set +a
-          curl -sS --fail -o /dev/null -w "Supabase respondió %{http_code}\n" \
+          curl -sS --fail --retry 5 --retry-delay 30 --retry-all-errors -o /dev/null -w "Supabase respondió %{http_code}\n" \
             "$VITE_SUPABASE_URL/rest/v1/games?select=id&limit=1" \
             -H "apikey: $VITE_SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY"
