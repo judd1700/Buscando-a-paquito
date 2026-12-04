@@ -1,9 +1,12 @@
-# Supabase gratuito se pausa tras ~7 días sin uso.
-# Esta tarea hace una consulta pequeña cada 3 días para que no se duerma.
+# Supabase gratuito se pausa si recibe poca actividad en la base de datos durante 7 días.
+# Supabase recomienda "unas cuantas consultas cada día", así que esta tarea
+# hace dos consultas pequeñas cada 4 horas (6 veces al día).
+# Si falla por un problema pasajero de red, lo reintenta hasta 5 veces.
+# Si falla del todo, GitHub envía un correo: suele querer decir que el proyecto está pausado.
 name: Mantener Supabase despierto
 on:
   schedule:
-    - cron: '17 6 */3 * *'
+    - cron: '17 */4 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +18,10 @@ jobs:
       - name: Consultar la base de datos
         run: |
           set -a; . ./.env.production; set +a
-          curl -sS --fail -o /dev/null -w "Supabase respondió %{http_code}\n" \
-            "$VITE_SUPABASE_URL/rest/v1/games?select=id&limit=1" \
-            -H "apikey: $VITE_SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY"
+          for tabla in games players; do
+            curl -sS --fail --retry 5 --retry-delay 30 --retry-all-errors -o /dev/null \
+              -w "Supabase ($tabla) respondió %{http_code}\n" \
+              "$VITE_SUPABASE_URL/rest/v1/$tabla?select=*&limit=1" \
+              -H "apikey: $VITE_SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY"
+          done
